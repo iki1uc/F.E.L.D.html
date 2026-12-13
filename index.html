@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feld · Atomisches Feld-Element</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0c0e;
+      --panel: #14161a;
+      --panel-2: #1c1f24;
+      --line: #2b2f36;
+      --text: #f2f1ec;
+      --muted: #9aa0a8;
+      --accent: #e30613;
+      --cyan: #39d3ff;
+      --gold: #f5c518;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, sans-serif;
+    }
+
+    button, input { font: inherit; }
+
+    .app {
+      width: min(100% - 28px, 1120px);
+      margin: auto;
+      padding: 28px 0 48px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .eyebrow, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--cyan);
+      font-size: 11px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.4rem, 7vw, 5rem);
+      line-height: .92;
+      letter-spacing: -.06em;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .description {
+      max-width: 620px;
+      margin: 14px 0 0;
+      color: var(--muted);
+    }
+
+    .toolbar, .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 9px 12px;
+      color: var(--text);
+      background: var(--panel-2);
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button:hover { border-color: var(--cyan); }
+    button:focus-visible, input:focus-visible, .atom:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(260px, .8fr);
+      gap: 14px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      padding: 16px;
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .panel-title h2 {
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .status {
+      color: var(--muted);
+      font: 11px ui-monospace, monospace;
+    }
+
+    .field {
+      position: relative;
+      min-height: 430px;
+      overflow: hidden;
+      border: 1px solid #303741;
+      border-radius: 8px;
+      background:
+        radial-gradient(ellipse at center, rgba(57,211,255,.08), transparent 58%),
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+        #0c0f13;
+      background-size: auto, 32px 32px, 32px 32px, auto;
+      touch-action: none;
+    }
+
+    .field::before, .field::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      background: rgba(57,211,255,.22);
+      pointer-events: none;
+    }
+
+    .field::before { width: 1px; height: 100%; }
+    .field::after { width: 100%; height: 1px; }
+
+    .field-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--gold);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 20px rgba(245,197,24,.45);
+      pointer-events: none;
+    }
+
+    .atom {
+      position: absolute;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: 72px;
+      height: 72px;
+      border: 2px solid var(--atom-color, var(--cyan));
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--atom-color, var(--cyan)) 18%, #111);
+      color: white;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--atom-color, var(--cyan)) 25%, transparent);
+    }
+
+    .atom:active { cursor: grabbing; }
+    .atom.selected { outline: 2px solid white; outline-offset: 4px; }
+
+    .atom-label {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 4px);
+      transform: translateX(-50%);
+      color: var(--atom-color, var(--cyan));
+      font: 10px ui-monospace, monospace;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .controls {
+      display: grid;
+      gap: 12px;
+    }
+
+    .field-control {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      background: #0c0f13;
+      color: var(--text);
+    }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    .readout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .readout > div {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+    }
+
+    .readout small {
+      display: block;
+      color: var(--muted);
+      font: 10px ui-monospace, monospace;
+      text-transform: uppercase;
+    }
+
+    .readout strong {
+      display: block;
+      margin-top: 4px;
+      font: 17px ui-monospace, monospace;
+    }
+
+    .atom-list {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .atom-list button {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      text-align: left;
+      background: #0c0f13;
+    }
+
+    .atom-list button[aria-pressed="true"] { border-color: var(--cyan); }
+
+    .help {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      .field { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <p class="eyebrow">Feld · atomisches Feld-Element</p>
+        <h1>INDEX.<br><span>FELD.</span></h1>
+        <p class="description">
+          Ein eigenständiges Feld: Atome hinzufügen, auswählen und direkt im Feld bewegen.
+          Position, Farbe und Größe lassen sich bearbeiten und lokal speichern.
+        </p>
+      </div>
+      <div class="toolbar">
+        <button class="primary" id="addBtn" type="button">＋ Atom hinzufügen</button>
+        <button id="resetBtn" type="button">↶ Zurücksetzen</button>
+      </div>
+    </header>
+
+    <section class="layout" aria-label="Feldeditor">
+      <div class="panel">
+        <div class="panel-title">
+          <h2>FELD · Arbeitsfläche</h2>
+          <span class="status" id="fieldStatus">BEREIT</span>
+        </div>
+        <div class="field" id="field" aria-label="Interaktive Feldfläche">
+          <div class="field-center" aria-hidden="true"></div>
+        </div>
+        <p class="help">Atome mit Maus oder Touch ziehen. Pfeiltasten bewegen das gewählte Atom; Entf löscht es.</p>
+      </div>
+
+      <aside class="panel controls">
+        <div class="panel-title">
+          <h2>ATOM · Eigenschaften</h2>
+          <span class="status" id="selectedStatus">KEINS AUSGEWÄHLT</span>
+        </div>
+
+        <label class="field-control">
+          Name
+          <input id="nameInput" type="text" maxlength="24" placeholder="Atomname" disabled>
+        </label>
+
+        <label class="field-control">
+          Farbe
+          <input id="colorInput" type="color" value="#39d3ff" disabled>
+        </label>
+
+        <label class="field-control">
+          Größe <span id="sizeValue">72 px</span>
+          <input id="sizeInput" type="range" min="44" max="120" value="72" disabled>
+        </label>
+
+        <div class="readout">
+          <div><small>X-Position</small><strong id="xValue">—</strong></div>
+          <div><small>Y-Position</small><strong id="yValue">—</strong></div>
+        </div>
+
+        <div class="actions">
+          <button id="centerBtn" type="button" disabled>◎ Zentrieren</button>
+          <button id="deleteBtn" type="button" disabled>− Entfernen</button>
+          <button id="saveBtn" type="button">Speichern</button>
+        </div>
+
+        <div>
+          <div class="panel-title"><h2>Atome im Feld</h2><span class="status" id="countStatus">0</span></div>
+          <ul class="atom-list" id="atomList"></ul>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "feld-atomisch-v1";
+      const field = document.querySelector("#field");
+      const atomList = document.querySelector("#atomList");
+      const nameInput = document.querySelector("#nameInput");
+      const colorInput = document.querySelector("#colorInput");
+      const sizeInput = document.querySelector("#sizeInput");
+      const sizeValue = document.querySelector("#sizeValue");
+      const selectedStatus = document.querySelector("#selectedStatus");
+      const fieldStatus = document.querySelector("#fieldStatus");
+      const countStatus = document.querySelector("#countStatus");
+      const xValue = document.querySelector("#xValue");
+      const yValue = document.querySelector("#yValue");
+      const deleteBtn = document.querySelector("#deleteBtn");
+      const centerBtn = document.querySelector("#centerBtn");
+
+      const colors = ["#39d3ff", "#e30613", "#37d6b6", "#f5c518", "#a78bfa"];
+      let atoms = load();
+      let selectedId = atoms[0]?.id ?? null;
+      let nextNumber = atoms.reduce((max, atom) => {
+        const match = atom.name.match(/^ATOM-(\d+)$/);
+        return Math.max(max, match ? Number(match[1]) : 0);
+      }, 0);
+
+      function makeAtom(name, x, y, color) {
+        return {
+          id: crypto.randomUUID ? crypto.randomUUID() : `atom-${Date.now()}-${Math.random()}`,
+          name, x, y, color, size: 72
+        };
+      }
+
+      function starterAtoms() {
+        return [
+          makeAtom("ATOM-01", 32, 34, colors[0]),
+          makeAtom("ATOM-02", 67, 42, colors[2]),
+          makeAtom("ATOM-03", 49, 70, colors[3])
+        ];
+      }
+
+      function load() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (Array.isArray(saved) && saved.every(a =>
+            a && typeof a.id === "string" && typeof a.name === "string" &&
+            Number.isFinite(a.x) && Number.isFinite(a.y)
+          )) return saved;
+        } catch {}
+        return starterAtoms();
+      }
+
+      function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(atoms));
+        fieldStatus.textContent = "GESPEICHERT";
+        setTimeout(() => fieldStatus.textContent = "BEREIT", 1400);
+      }
+
+      function selectedAtom() {
+        return atoms.find(atom => atom.id === selectedId) ?? null;
+      }
+
+      function render() {
+        field.querySelectorAll(".atom").forEach(el => el.remove());
+
+        for (const atom of atoms) {
+          const el = document.createElement("button");
+          el.type = "button";
+          el.className = `atom${atom.id === selectedId ? " selected" : ""}`;
+          el.style.left = `${atom.x}%`;
+          el.style.top = `${atom.y}%`;
+          el.style.width = `${atom.size}px`;
+          el.style.height = `${atom.size}px`;
+          el.style.setProperty("--atom-color", atom.color);
+          el.setAttribute("aria-label", `${atom.name}, auswählen und ziehen`);
+          el.innerHTML = `<span>${escapeHtml(atom.name.replace("ATOM-", ""))}</span><span class="atom-label">${escapeHtml(atom.name)}</span>`;
+          el.addEventListener("pointerdown", event => startDrag(event, atom.id));
+          el.addEventListener("click", () => select(atom.id));
+          el.addEventListener("keydown", event => {
+            if (event.key.startsWith("Arrow")) {
+              event.preventDefault();
+              select(atom.id);
+              const step = event.shiftKey ? 5 : 1;
+              moveBy(atom.id,
+                event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0,
+                event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0
+              );
+            } else if (event.key === "Delete" || event.key === "Backspace") {
+              event.preventDefault();
+              select(atom.id);
+              removeSelected();
+            }
+          });
+          field.append(el);
+        }
+
+        renderList();
+        updateControls();
+      }
+
+      function escapeHtml(value) {
+        return value.replace(/[&<>"']/g, char => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[char]);
+      }
+
+      function renderList() {
+        atomList.replaceChildren();
+        for (const atom of atoms) {
+          const li = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.setAttribute("aria-pressed", String(atom.id === selectedId));
+          button.innerHTML = `<span>${escapeHtml(atom.name)}</span><span style="color:${atom.color}">●</span>`;
+          button.addEventListener("click", () => select(atom.id));
+          li.append(button);
+          atomList.append(li);
+        }
+        countStatus.textContent = `${atoms.length} ELEMENT${atoms.length === 1 ? "" : "E"}`;
+      }
+
+      function updateControls() {
+        const atom = selectedAtom();
+        const enabled = Boolean(atom);
+        for (const control of [nameInput, colorInput, sizeInput, deleteBtn, centerBtn]) {
+          control.disabled = !enabled;
+        }
+        selectedStatus.textContent = atom ? atom.name : "KEINS AUSGEWÄHLT";
+        if (!atom) {
+          xValue.textContent = yValue.textContent = "—";
+          return;
+        }
+        nameInput.value = atom.name;
+        colorInput.value = atom.color;
+        sizeInput.value = atom.size;
+        sizeValue.textContent = `${atom.size} px`;
+        xValue.textContent = `${atom.x.toFixed(1)}%`;
+        yValue.textContent = `${atom.y.toFixed(1)}%`;
+      }
+
+      function select(id) {
+        selectedId = id;
+        render();
+      }
+
+      function moveBy(id, dx, dy) {
+        const bounds = field.getBoundingClientRect();
+        const atom = atoms.find(item => item.id === id);
+        if (!atom) return;
+        atom.x = clamp(atom.x + dx / bounds.width * 100, 4, 96);
+        atom.y = clamp(atom.y + dy / bounds.height * 100, 7, 93);
+        render();
+      }
+
+      function startDrag(event, id) {
+        event.preventDefault();
+        select(id);
+        const el = event.currentTarget;
+        el.setPointerCapture(event.pointerId);
+        const rect = field.getBoundingClientRect();
+
+        function onMove(moveEvent) {
+          const atom = atoms.find(item => item.id === id);
+          if (!atom) return;
+          atom.x = clamp((moveEvent.clientX - rect.left) / rect.width * 100, 4, 96);
+          atom.y = clamp((moveEvent.clientY - rect.top) / rect.height * 100, 7, 93);
+          el.style.left = `${atom.x}%`;
+          el.style.top = `${atom.y}%`;
+          updateControls();
+        }
+
+        function onEnd() {
+          el.removeEventListener("pointermove", onMove);
+          el.removeEventListener("pointerup", onEnd);
+          el.removeEventListener("pointercancel", onEnd);
+          renderList();
+        }
+
+        el.addEventListener("pointermove", onMove);
+        el.addEventListener("pointerup", onEnd);
+        el.addEventListener("pointercancel", onEnd);
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function removeSelected() {
+        if (!selectedId) return;
+        atoms = atoms.filter(atom => atom.id !== selectedId);
+        selectedId = atoms[0]?.id ?? null;
+        render();
+      }
+
+      document.querySelector("#addBtn").addEventListener("click", () => {
+        nextNumber++;
+        const atom = makeAtom(
+          `ATOM-${String(nextNumber).padStart(2, "0")}`,
+          28 + Math.random() * 44,
+          25 + Math.random() * 50,
+          colors[(nextNumber - 1) % colors.length]
+        );
+        atoms.push(atom);
+        selectedId = atom.id;
+        render();
+      });
+
+      document.querySelector("#resetBtn").addEventListener("click", () => {
+        atoms = starterAtoms();
+        nextNumber = 3;
+        selectedId = atoms[0].id;
+        render();
+        save();
+      });
+
+      nameInput.addEventListener("input", () => {
+        const atom = selectedAtom();
+        if (!atom) return;
+        atom.name = nameInput.value.trim() || "ATOM";
+        selectedStatus.textContent = atom.name;
+        renderList();
+        field.querySelectorAll(".atom").forEach((el, index) => {
+          if (atoms[index]?.id === atom.id) {
+            el.setAttribute("aria-label", `${atom.name}, auswählen und ziehen`);
+            el.querySelector(".atom-label").textContent = atom.name;
+          }
+        });
+      });
+
+      colorInput.addEventListener("input", () => {
+        const atom = selectedAtom();
+        if (!atom) return;
+        atom.color = colorInput.value;
+        render();
+      });
+
+      sizeInput.addEventListener("input", () => {
+        const atom = selectedAtom();
+        if (!atom) return;
+        atom.size = Number(sizeInput.value);
+        sizeValue.textContent = `${atom.size} px`;
+        render();
+      });
+
+      deleteBtn.addEventListener("click", removeSelected);
+
+      centerBtn.addEventListener("click", () => {
+        const atom = selectedAtom();
+        if (!atom) return;
+        atom.x = 50;
+        atom.y = 50;
+        render();
+      });
+
+      document.querySelector("#saveBtn").addEventListener("click", save);
+
+      window.addEventListener("keydown", event => {
+        if ((event.key === "Delete" || event.key === "Backspace") &&
+            !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+          removeSelected();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
